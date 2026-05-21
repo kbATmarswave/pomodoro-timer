@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄时钟</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+body { font-family: 'JetBrains Mono', monospace; }
+.timer-ring { transition: stroke-dashoffset 1s linear; }
+</style>
+</head>
+<body class="min-h-screen flex items-center justify-center bg-gray-950 text-white">
+<div id="app" class="text-center p-8">
+  <!-- Mode Tabs -->
+  <div class="flex justify-center gap-2 mb-10">
+    <button onclick="setMode('work')" id="btn-work" class="px-4 py-2 rounded-lg text-sm font-bold transition-all bg-red-500/20 text-red-400 border border-red-500/30">专注</button>
+    <button onclick="setMode('short')" id="btn-short" class="px-4 py-2 rounded-lg text-sm font-bold transition-all bg-green-500/10 text-green-400/60 border border-green-500/10">短休</button>
+    <button onclick="setMode('long')" id="btn-long" class="px-4 py-2 rounded-lg text-sm font-bold transition-all bg-blue-500/10 text-blue-400/60 border border-blue-500/10">长休</button>
+  </div>
+
+  <!-- Timer Circle -->
+  <div class="relative inline-block mb-8">
+    <svg width="280" height="280" class="-rotate-90">
+      <circle cx="140" cy="140" r="125" fill="none" stroke="#1f2937" stroke-width="8"/>
+      <circle id="ring" cx="140" cy="140" r="125" fill="none" stroke="#ef4444" stroke-width="8"
+        stroke-dasharray="785.4" stroke-dashoffset="0" stroke-linecap="round" class="timer-ring"/>
+    </svg>
+    <div class="absolute inset-0 flex flex-col items-center justify-center">
+      <div id="time-display" class="text-6xl font-bold tabular-nums">25:00</div>
+      <div id="mode-label" class="text-sm text-gray-500 mt-2">专注时间</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="flex justify-center gap-4 mb-8">
+    <button onclick="toggleTimer()" id="btn-toggle" class="w-16 h-16 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center transition-all shadow-lg shadow-red-500/25">
+      <svg id="icon-play" width="24" height="24" viewBox="0 0 24 24" fill="white"><polygon points="5,3 19,12 5,21"/></svg>
+      <svg id="icon-pause" width="24" height="24" viewBox="0 0 24 24" fill="white" class="hidden"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    </button>
+    <button onclick="resetTimer()" class="w-12 h-12 rounded-full bg-gray-800 hover:bg-gray-700 flex items-center justify-center transition-all self-center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+  </div>
+
+  <!-- Pomodoro Counter -->
+  <div class="flex justify-center gap-2 mb-4"><span id="dots"></span></div>
+  <div class="text-xs text-gray-600" id="counter-text">已完成 0 个番茄</div>
+</div>
+
+<script>
+const MODES={work:{duration:25*60,label:'专注时间',color:'#ef4444',bg:'red'},short:{duration:5*60,label:'短休息',color:'#22c55e',bg:'green'},long:{duration:15*60,label:'长休息',color:'#3b82f6',bg:'blue'}};
+let currentMode='work',timeLeft=MODES.work.duration,totalTime=MODES.work.duration,running=false,interval=null,pomodoroCount=0;
+const ring=document.getElementById('ring'),timeDisplay=document.getElementById('time-display'),modeLabel=document.getElementById('mode-label'),iconPlay=document.getElementById('icon-play'),iconPause=document.getElementById('icon-pause'),dots=document.getElementById('dots'),counterText=document.getElementById('counter-text');
+const circumference=2*Math.PI*125;
+
+function updateDisplay(){
+  const min=Math.floor(timeLeft/60),sec=timeLeft%60;
+  timeDisplay.textContent=`${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  const progress=1-(timeLeft/totalTime);
+  ring.style.strokeDashoffset=circumference*progress;
+  document.title=`${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')} - 番茄时钟`;
+}
+
+function setMode(mode){
+  if(running){clearInterval(interval);running=false;}
+  currentMode=mode;timeLeft=MODES[mode].duration;totalTime=MODES[mode].duration;
+  ring.style.stroke=MODES[mode].color;modeLabel.textContent=MODES[mode].label;
+  iconPlay.classList.remove('hidden');iconPause.classList.add('hidden');
+  document.getElementById('btn-toggle').className=`w-16 h-16 rounded-full bg-${MODES[mode].bg}-500 hover:bg-${MODES[mode].bg}-600 flex items-center justify-center transition-all shadow-lg shadow-${MODES[mode].bg}-500/25`;
+  ['work','short','long'].forEach(m=>{
+    const btn=document.getElementById(`btn-${m}`),bg=MODES[m].bg;
+    btn.className=m===mode?`px-4 py-2 rounded-lg text-sm font-bold transition-all bg-${bg}-500/20 text-${bg}-400 border border-${bg}-500/30`:`px-4 py-2 rounded-lg text-sm font-bold transition-all bg-${bg}-500/10 text-${bg}-400/60 border border-${bg}-500/10`;
+  });
+  updateDisplay();
+}
+
+function toggleTimer(){
+  if(running){clearInterval(interval);running=false;iconPlay.classList.remove('hidden');iconPause.classList.add('hidden');}
+  else{running=true;iconPlay.classList.add('hidden');iconPause.classList.remove('hidden');
+    interval=setInterval(()=>{timeLeft--;updateDisplay();if(timeLeft<=0){clearInterval(interval);running=false;iconPlay.classList.remove('hidden');iconPause.classList.add('hidden');onComplete();}},1000);
+  }
+}
+
+function resetTimer(){
+  if(running){clearInterval(interval);running=false;}
+  timeLeft=MODES[currentMode].duration;totalTime=MODES[currentMode].duration;
+  iconPlay.classList.remove('hidden');iconPause.classList.add('hidden');updateDisplay();
+}
+
+function onComplete(){
+  playBeep();
+  if(Notification.permission==='granted')new Notification('番茄时钟',{body:currentMode==='work'?'专注结束，休息一下！':'休息结束，继续专注！'});
+  if(currentMode==='work'){pomodoroCount++;updateDots();pomodoroCount%4===0?setMode('long'):setMode('short');}
+  else setMode('work');
+}
+
+function updateDots(){
+  let html='';
+  for(let i=0;i<pomodoroCount;i++)html+='<span class="inline-block w-3 h-3 rounded-full bg-red-500 mx-0.5"></span>';
+  for(let i=pomodoroCount;i<Math.max(4,pomodoroCount+(4-pomodoroCount%4));i++)html+='<span class="inline-block w-3 h-3 rounded-full bg-gray-800 mx-0.5"></span>';
+  dots.innerHTML=html;counterText.textContent=`已完成 ${pomodoroCount} 个番茄`;
+}
+
+function playBeep(){
+  const ctx=new(window.AudioContext||window.webkitAudioContext)();
+  const t=(f,s,d)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(0.3,ctx.currentTime+s);g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+s+d);o.start(ctx.currentTime+s);o.stop(ctx.currentTime+s+d);};
+  t(880,0,0.15);t(880,0.2,0.15);t(1108,0.4,0.3);
+}
+
+if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
+updateDots();updateDisplay();
+</script>
+</body>
+</html>
